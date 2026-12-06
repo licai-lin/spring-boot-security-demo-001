@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -30,6 +31,7 @@ import com.example.spring_security_demo.config.SecurityConfiguration;
 import com.example.spring_security_demo.controller.AuthenticationController;
 import com.example.spring_security_demo.controller.UserController;
 import com.example.spring_security_demo.entity.User;
+import com.example.spring_security_demo.repository.RevokedTokenRepository;
 import com.example.spring_security_demo.repository.UserRepository;
 import com.example.spring_security_demo.service.AuthenticationService;
 import com.example.spring_security_demo.service.EmailService;
@@ -61,6 +63,9 @@ class ApiSecurityTests {
 
     @MockitoBean
     private UserRepository userRepository;
+
+    @MockitoBean
+    private RevokedTokenRepository revokedTokens;
 
     @MockitoBean
     private UserService userService;
@@ -130,5 +135,29 @@ class ApiSecurityTests {
                 .andExpect(jsonPath("$.username").value("demo"))
                 .andExpect(jsonPath("$.password").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.verificationCode").doesNotHaveJsonPath());
+    }
+
+    @Test
+    void logoutRevokesOnlyThePresentedBearerToken() throws Exception {
+        User user = new User("demo", "demo@example.com", "password-hash");
+        user.setEnabled(true);
+        given(userRepository.findByUsername("demo")).willReturn(Optional.of(user));
+        String bearer = "Bearer " + jwtService.generateToken(user);
+        String otherBearer = "Bearer " + jwtService.generateToken(user);
+
+        mvc.perform(post("/auth/logout"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/logout").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isNoContent());
+
+        ArgumentCaptor<String> revokedFingerprint = ArgumentCaptor.forClass(String.class);
+        verify(revokedTokens).revoke(revokedFingerprint.capture(), any(Instant.class));
+        given(revokedTokens.existsById(revokedFingerprint.getValue())).willReturn(true);
+
+        mvc.perform(get("/users/me").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\""));
+        mvc.perform(get("/users/me").header(HttpHeaders.AUTHORIZATION, otherBearer))
+                .andExpect(status().isOk());
     }
 }

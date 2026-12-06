@@ -1,5 +1,6 @@
 package com.example.spring_security_demo.controller;
 
+import static com.example.spring_security_demo.config.JwtAuthenticationFilter.VALIDATED_TOKEN_ATTRIBUTE;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +14,7 @@ import com.example.spring_security_demo.responses.LoginResponse;
 import com.example.spring_security_demo.responses.SignupResponse;
 import com.example.spring_security_demo.service.AuthenticationService;
 import com.example.spring_security_demo.service.JwtService;
+import com.example.spring_security_demo.service.JwtService.ValidatedToken;
 
 @RequestMapping("/auth")
 @RestController
@@ -43,6 +45,12 @@ public class AuthenticationController {
         String jwtToken = jwtService.generateToken(authenticatedUser);
         LoginResponse loginResponse = new LoginResponse(jwtToken, jwtService.getExpirationTime());
         return ResponseEntity.ok(loginResponse);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@RequestAttribute(VALIDATED_TOKEN_ATTRIBUTE) ValidatedToken token) {
+        jwtService.revokeToken(token);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/verify")

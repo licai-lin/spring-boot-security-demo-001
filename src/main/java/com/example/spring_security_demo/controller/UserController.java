@@ -19,7 +19,6 @@ import java.util.List;
 @RequestMapping("/users")
 @RestController
 public class UserController {
-    private static final Logger logger = LoggerFactory.getLogger(UserController.class);
 
     private final UserService userService;
     public UserController(UserService userService) {
@@ -29,8 +28,7 @@ public class UserController {
     @GetMapping("/me")
     public ResponseEntity<User> authenticatedUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        logger.debug("Authentication has stored credentials: {}", authentication.getCredentials() != null);
-        User currentUser = (User) authentication.getPrincipal();
+       User currentUser = (User) authentication.getPrincipal();
         return ResponseEntity.ok(currentUser);
     }
 
