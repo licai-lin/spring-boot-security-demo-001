@@ -36,23 +36,34 @@ import jakarta.servlet.DispatcherType;
 @EnableWebSecurity
 public class SecurityConfiguration {
 
-    // A bean is an object Spring creates and manages. At startup, Spring calls this @Bean method
-    // and supplies its arguments (dependency injection). HttpSecurity collects the settings
-    // for a filter chain, an ordered set of checks that runs before a controller method handles a request.
-    // If building the chain fails, throws Exception lets the error reach Spring and startup fails.
+    // A bean is an object Spring creates and manages. At startup, Spring calls this
+    // @Bean method
+    // and supplies its arguments (dependency injection). HttpSecurity collects the
+    // settings
+    // for a filter chain, an ordered set of checks that runs before a controller
+    // method handles a request.
+    // If building the chain fails, throws Exception lets the error reach Spring and
+    // startup fails.
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService, UserRepository userRepository)
             throws Exception {
-        // Enable Cross-Origin Resource Sharing (CORS) using Spring's defaults, which use the
-        // corsConfigurationSource bean below. CORS lets the server tell browsers which other
-        // origins may access the API. An origin combines a scheme such as https, a host, and a port.
-        // Check CORS before authentication so an allowed preflight, a browser's preliminary OPTIONS
+        // Enable Cross-Origin Resource Sharing (CORS) using Spring's defaults, which
+        // use the
+        // corsConfigurationSource bean below. CORS lets the server tell browsers which
+        // other
+        // origins may access the API. An origin combines a scheme such as https, a
+        // host, and a port.
+        // Check CORS before authentication so an allowed preflight, a browser's
+        // preliminary OPTIONS
         // request, can finish without a token.
-        // Each call configures part of the same builder, so the calls can be chained with dots.
+        // Each call configures part of the same builder, so the calls can be chained
+        // with dots.
         return http.cors(Customizer.withDefaults())
-        
-                // Cross-Site Request Forgery (CSRF) tricks a browser into sending a request with
-                // credentials it attaches automatically, such as a session cookie. This API skips
+
+                // Cross-Site Request Forgery (CSRF) tricks a browser into sending a request
+                // with
+                // credentials it attaches automatically, such as a session cookie. This API
+                // skips
                 // the CSRF check because clients explicitly send Authorization: Bearer <jwt>.
                 // The -> introduces a lambda, a small function. Spring supplies the settings as
                 // the csrf parameter, and the expression after the arrow disables the check.
@@ -62,13 +73,17 @@ public class SecurityConfiguration {
                 // POST /auth/logout endpoint revokes the JWT so it cannot be reused.
                 .logout(logout -> logout.disable())
 
-                // Stateless means Spring Security neither creates an HTTP session (server-side state
-                // shared by a client's requests) nor uses one to remember who is logged in. Each
+                // Stateless means Spring Security neither creates an HTTP session (server-side
+                // state
+                // shared by a client's requests) nor uses one to remember who is logged in.
+                // Each
                 // protected request must establish the caller's identity again.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-                // Authorization decides whether a request may proceed. Spring uses the first rule
-                // that matches. Authentication is the separate step of establishing who is calling.
+                // Authorization decides whether a request may proceed. Spring uses the first
+                // rule
+                // that matches. Authentication is the separate step of establishing who is
+                // calling.
                 .authorizeHttpRequests(requests -> requests
 
                         // An ERROR dispatch is the server's internal handoff to its error handler.
@@ -83,48 +98,67 @@ public class SecurityConfiguration {
                         // Any request that reaches this line must come from an authenticated caller.
                         .anyRequest().authenticated())
 
-                // An authentication entry point is a function Spring calls when a protected request
-                // reaches the access check without an authenticated caller. This lambda receives the
-                // incoming request, the outgoing response, and the exception describing the failure.
+                // An authentication entry point is a function Spring calls when a protected
+                // request
+                // reaches the access check without an authenticated caller. This lambda
+                // receives the
+                // incoming request, the outgoing response, and the exception describing the
+                // failure.
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((request, response, exception) -> {
+
                     // WWW-Authenticate is a challenge, a header that tells the client how to
                     // authenticate. Bearer asks for a token. value() gets the number 401
                     // (Unauthorized) from Spring's named status constant.
                     response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());
                 }))
-                
+
                 // new creates the JWT filter with the service and repository Spring supplied.
                 // Java's .class syntax passes the username/password filter type so Spring knows
                 // which standard filter position the JWT filter should run before.
-                // A valid token and usable account establish the caller's identity for this request.
+                // A valid token and usable account establish the caller's identity for this
+                // request.
                 // If the bearer header is missing or the caller is already authenticated, the
-                // filter skips validation and lets the chain continue to the access rules. If it
-                // rejects a token or account, it stops the chain with a 401 and an invalid_token challenge.
+                // filter skips validation and lets the chain continue to the access rules. If
+                // it
+                // rejects a token or account, it stops the chain with a 401 and an
+                // invalid_token challenge.
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository),
                         UsernamePasswordAuthenticationFilter.class)
-                // Build and return the chain. Spring runs it for incoming requests after startup.
+                // Build and return the chain. Spring runs it for incoming requests after
+                // startup.
                 .build();
     }
 
-    // Spring registers this second bean so the CORS filter can find the rules for a request path.
+    // Spring registers this second bean so the CORS filter can find the rules for a
+    // request path.
     @Bean
     UrlBasedCorsConfigurationSource corsConfigurationSource(
-            // @Value reads the named setting at startup. The colon supplies the default origin
-            // when the setting is missing. Spring converts comma-separated values to a List<String>,
+        
+            // @Value reads the named setting at startup. The colon supplies the default
+            // origin
+            // when the setting is missing. Spring converts comma-separated values to a
+            // List<String>,
             // an ordered collection of text values.
             @Value("${APP_CORS_ALLOWED_ORIGINS:http://localhost:8080}") List<String> allowedOrigins) {
-        // Store the origins, HTTP methods (actions), and headers (request metadata) a browser may
-        // use across origins. List.of makes a fixed, unmodifiable list from the supplied values.
-        // Authorization carries the token. Content-Type describes the format of the request body.
+
+        // Store the origins, HTTP methods (actions), and headers (request metadata) a
+        // browser may
+        // use across origins. List.of makes a fixed, unmodifiable list from the
+        // supplied values.
+        // Authorization carries the token. Content-Type describes the format of the
+        // request body.
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
         configuration.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
 
-        // Register the same policy for every URL path. The double asterisk also matches nested paths.
-        // At request time, same-origin requests skip the CORS checks. A cross-origin request that
-        // fails them receives 403 Forbidden. If an actual request passes CORS, it continues through
+        // Register the same policy for every URL path. The double asterisk also matches
+        // nested paths.
+        // At request time, same-origin requests skip the CORS checks. A cross-origin
+        // request that
+        // fails them receives 403 Forbidden. If an actual request passes CORS, it
+        // continues through
         // the chain. A successful preflight gets the CORS headers and finishes there.
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

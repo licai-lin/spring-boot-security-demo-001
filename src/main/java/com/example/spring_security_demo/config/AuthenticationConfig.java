@@ -22,7 +22,7 @@ import com.example.spring_security_demo.repository.UserRepository;
 // Spring Boot scans the app's packages at startup and finds this class through @Configuration.
 // This class sets up the objects used for authentication, which verifies a user's identity.
 @Configuration
-public class ApplicationConfiguration {
+public class AuthenticationConfig {
 
     // A field stores data on an object. 'private' limits direct access to this
     // class,
@@ -35,7 +35,7 @@ public class ApplicationConfiguration {
     // interface.
     // This is dependency injection. If Spring cannot supply the repository, startup
     // fails.
-    public ApplicationConfiguration(UserRepository userRepository) {
+    public AuthenticationConfig(UserRepository userRepository) {
         // 'this' refers to the current object. Its field now points to the supplied
         // repository.
         this.userRepository = userRepository;

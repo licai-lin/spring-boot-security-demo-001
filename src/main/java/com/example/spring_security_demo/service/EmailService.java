@@ -42,19 +42,24 @@ public class EmailService {
     // void means the method returns no value. MessagingException is a checked exception,
     // so Java requires callers to catch it or declare that they can pass it on.
     public void sendVerificationEmail(String to, String subject, String htmlBody) throws MessagingException {
+
         // Create a fresh, empty email using the sender's mail settings. Sending happens later.
         MimeMessage message = javaMailSender.createMimeMessage();
+
         // The helper fills in the same message. false skips multipart setup, which is used
         // for separate parts like attachments. UTF-8 turns characters into bytes and supports
         // text such as accented letters. name() gives the helper the encoding name it expects.
         MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
+        
         // Fill in the From address, the main recipient, and the subject shown in the inbox.
         helper.setFrom(fromAddress);
         helper.setTo(to);
         helper.setSubject(subject);
+      
         // true labels the body as HTML so the recipient's email app can display the formatting.
         // This call supplies one body, so there is no separate plain-text version.
         helper.setText(htmlBody, true);
+      
         // If message preparation fails, for example because an address cannot be parsed,
         // Java leaves the method as soon as the exception is thrown and skips send.
         // Otherwise, the sender submits the message to the configured SMTP mail server. SMTP

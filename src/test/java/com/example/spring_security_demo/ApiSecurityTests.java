@@ -26,7 +26,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.example.spring_security_demo.config.ApplicationConfiguration;
+import com.example.spring_security_demo.config.AuthenticationConfig;
 import com.example.spring_security_demo.config.SecurityConfiguration;
 import com.example.spring_security_demo.controller.AuthenticationController;
 import com.example.spring_security_demo.controller.UserController;
@@ -48,7 +48,7 @@ import jakarta.mail.internet.MimeMessage;
         "spring.mail.username=noreply@example.com",
         "APP_AUTH_INCLUDE_VERIFICATION_CODE=true"
 })
-@Import({ApplicationConfiguration.class, SecurityConfiguration.class, AuthenticationService.class, EmailService.class,
+@Import({AuthenticationConfig.class, SecurityConfiguration.class, AuthenticationService.class, EmailService.class,
         JwtService.class})
 class ApiSecurityTests {
 

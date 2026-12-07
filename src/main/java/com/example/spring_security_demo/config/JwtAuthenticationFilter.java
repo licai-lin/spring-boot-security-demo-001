@@ -26,7 +26,8 @@ import jakarta.servlet.http.HttpServletResponse;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    public static final String VALIDATED_TOKEN_ATTRIBUTE = "com.example.spring_security_demo.validatedToken";
+    public static final String VALIDATED_TOKEN_ATTRIBUTE = JwtAuthenticationFilter.class.getName() + ".validatedToken";
+
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
@@ -41,20 +42,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     // Spring calls this method before the request reaches a controller. The request
     // contains what the client sent, the response is what we send back, and the
-    // filter chain lets the rest of the application continue processing the request.
+    // filter chain lets the rest of the application continue processing the
+    // request.
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain) throws ServletException, IOException {
 
-        // Read the Authorization header. A JWT client sends a value like "Bearer <jwt>".
+        // Read the Authorization header. A JWT client sends a value like "Bearer
+        // <jwt>".
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
 
         // The || operator stops checking as soon as one condition is true. If the
         // header is missing, its value is null and we skip the remaining checks.
         if (authorization == null ||
-            // regionMatches checks from index 0 for "Bearer " including the space.
-            // The first argument, true, makes the comparison ignore case. The ! flips the result.
-            !authorization.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())
+        // regionMatches checks from index 0 for "Bearer " including the space.
+        // The first argument, true, makes the comparison ignore case. The ! flips the
+        // result.
+                !authorization.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())
                 ||
                 // An Authentication already in the security context means this filter
                 // can leave it in place and let the request continue.
@@ -90,9 +94,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // values for the lock and expiration checks.
             userDetailsChecker.check(user);
 
-            // Create an object that tells Spring Security the user is already authenticated.
+            // Create an object that tells Spring Security the user is already
+            // authenticated.
             // The arguments are the principal (who the user is), null for credentials
-            // because we already verified the JWT, and the user's granted roles or permissions.
+            // because we already verified the JWT, and the user's granted roles or
+            // permissions.
             UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
                     user, null, user.getAuthorities());
 
@@ -120,7 +126,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
             // Set the HTTP response status to 401 Unauthorized.
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            // Stop here so this rejected request cannot reach the remaining filters or controller.
+            // Stop here so this rejected request cannot reach the remaining filters or
+            // controller.
             return;
         }
 
