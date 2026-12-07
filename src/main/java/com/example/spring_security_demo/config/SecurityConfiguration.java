@@ -90,6 +90,13 @@ public class SecurityConfiguration {
                         // Allow it so the original error can be reported without another login check.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
+                        // The browser needs the demo page before it can send a bearer token.
+                        .requestMatchers(HttpMethod.GET, "/demo", "/demo.js").permitAll()
+
+                        // Swagger UI loads its assets and OpenAPI document before authorization.
+                        .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**",
+                                "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
+
                         // These endpoints accept POST requests before the caller has a token.
                         // permitAll skips the authentication requirement for these matches.
                         .requestMatchers(HttpMethod.POST, "/auth/signup", "/auth/login", "/auth/verify", "/auth/resend")

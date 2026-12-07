@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Spring Security API Demo</title>
+    <script th:src="@{/demo.js}" defer></script>
+    <style>
+        body {
+            margin: 0;
+            background: #f4f6f8;
+            color: #18232e;
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+
+        main {
+            max-width: 38rem;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        section {
+            margin: 1rem 0;
+            padding: 1rem;
+            background: white;
+            border: 1px solid #cdd5df;
+            border-radius: 0.5rem;
+        }
+
+        h2 {
+            margin: 0 0 0.75rem;
+            font-size: 1.2rem;
+        }
+
+        label, input {
+            display: block;
+        }
+
+        input {
+            box-sizing: border-box;
+            width: 100%;
+            margin: 0.25rem 0 0.75rem;
+            padding: 0.45rem;
+            border: 1px solid #7d8b99;
+            border-radius: 0.25rem;
+            font: inherit;
+        }
+
+        button {
+            margin: 0.25rem 0.25rem 0.25rem 0;
+            padding: 0.4rem 0.75rem;
+            border: 1px solid #315f94;
+            border-radius: 0.25rem;
+            background: #315f94;
+            color: white;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.55;
+            cursor: default;
+        }
+
+        fieldset {
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+
+        #status:not(:empty) {
+            position: sticky;
+            top: 0;
+            padding: 0.5rem;
+            background: #eef2f6;
+        }
+
+        #status[data-error="true"] {
+            color: #a32323;
+        }
+
+        pre {
+            overflow: auto;
+            padding: 0.75rem;
+            background: #eef2f6;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Spring Security API Demo</h1>
+    <p>Create an account and verify your email, or log in with an existing account.</p>
+    <noscript>This page needs JavaScript to send requests to the API.</noscript>
+    <p id="status" role="status"></p>
+
+    <section>
+        <h2>Sign up</h2>
+        <form id="signup" method="post" th:action="@{/auth/signup}">
+            <label>Username <input name="username" autocomplete="username" required></label>
+            <label>Email <input name="email" type="email" autocomplete="email" required></label>
+            <label>Password <input name="password" type="password" autocomplete="new-password" required></label>
+            <button type="submit">Create account</button>
+        </form>
+    </section>
+
+    <section>
+        <h2>Verify email</h2>
+        <form id="verify" method="post" th:action="@{/auth/verify}">
+            <label>Email <input name="email" type="email" autocomplete="email" required></label>
+            <label>Verification code
+                <input name="verificationCode" inputmode="numeric" autocomplete="one-time-code"
+                       pattern="[0-9]{6}" maxlength="6" required>
+            </label>
+            <button type="submit">Verify email</button>
+            <button id="resend" type="button" th:data-url="@{/auth/resend}">Resend code</button>
+        </form>
+    </section>
+
+    <section>
+        <h2>Log in</h2>
+        <form id="login" method="post" th:action="@{/auth/login}">
+            <label>Email <input name="email" type="email" autocomplete="username" required></label>
+            <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+            <button type="submit">Log in</button>
+        </form>
+    </section>
+
+    <section>
+        <h2 id="account-heading">Account</h2>
+        <p id="account-state">Log in to use these API actions.</p>
+        <fieldset id="account-actions" aria-labelledby="account-heading" disabled>
+            <button id="profile" type="button" th:data-url="@{/users/me}">View my profile</button>
+            <button id="users" type="button" th:data-url="@{/users/}">List users</button>
+            <button id="logout" type="button" th:data-url="@{/auth/logout}">Log out</button>
+        </fieldset>
+        <pre id="account-response" hidden></pre>
+    </section>
+</main>
+</body>
+</html>

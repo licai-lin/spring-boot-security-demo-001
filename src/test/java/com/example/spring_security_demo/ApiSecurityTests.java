@@ -1,12 +1,14 @@
 package com.example.spring_security_demo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,6 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.example.spring_security_demo.config.AuthenticationConfig;
 import com.example.spring_security_demo.config.SecurityConfiguration;
 import com.example.spring_security_demo.controller.AuthenticationController;
+import com.example.spring_security_demo.controller.DemoController;
 import com.example.spring_security_demo.controller.UserController;
 import com.example.spring_security_demo.entity.User;
 import com.example.spring_security_demo.repository.RevokedTokenRepository;
@@ -42,7 +45,7 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 
-@WebMvcTest(controllers = {AuthenticationController.class, UserController.class}, properties = {
+@WebMvcTest(controllers = {AuthenticationController.class, DemoController.class, UserController.class}, properties = {
         "security.jwt.secret-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         "security.jwt.expiration-time=3600000",
         "spring.mail.username=noreply@example.com",
@@ -69,6 +72,18 @@ class ApiSecurityTests {
 
     @MockitoBean
     private UserService userService;
+
+    @Test
+    void browserCanOpenDemoAndLoadItsScriptWithoutAToken() throws Exception {
+        mvc.perform(get("/demo").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(content().string(containsString("action=\"/auth/login\"")))
+                .andExpect(content().string(containsString("src=\"/demo.js\"")));
+        mvc.perform(get("/demo.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("fetch(")));
+    }
 
     @Test
     void localSignupReturnsCodeThatVerifiesTheAccount() throws Exception {

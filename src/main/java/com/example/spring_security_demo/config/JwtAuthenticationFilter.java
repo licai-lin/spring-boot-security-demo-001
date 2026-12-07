@@ -26,7 +26,8 @@ import jakarta.servlet.http.HttpServletResponse;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    public static final String VALIDATED_TOKEN_ATTRIBUTE = JwtAuthenticationFilter.class.getName() + ".validatedToken";
+    // A string literal can also be used as the value of the controller's @RequestAttribute.
+    public static final String VALIDATED_TOKEN_ATTRIBUTE = "com.example.spring_security_demo.config.JwtAuthenticationFilter.validatedToken";
 
     private static final String BEARER_PREFIX = "Bearer ";
 

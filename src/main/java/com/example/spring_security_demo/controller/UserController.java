@@ -1,5 +1,6 @@
 package com.example.spring_security_demo.controller;
 
+import static com.example.spring_security_demo.config.OpenApiConfiguration.BEARER_AUTH;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -11,10 +12,13 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.spring_security_demo.entity.User;
 import com.example.spring_security_demo.service.UserService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+
 import java.util.List;
 
 @RequestMapping("/users")
 @RestController
+@SecurityRequirement(name = BEARER_AUTH)
 public class UserController {
 
     private final UserService userService;

@@ -1,6 +1,7 @@
 package com.example.spring_security_demo.controller;
 
 import static com.example.spring_security_demo.config.JwtAuthenticationFilter.VALIDATED_TOKEN_ATTRIBUTE;
+import static com.example.spring_security_demo.config.OpenApiConfiguration.BEARER_AUTH;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,8 @@ import com.example.spring_security_demo.responses.SignupResponse;
 import com.example.spring_security_demo.service.AuthenticationService;
 import com.example.spring_security_demo.service.JwtService;
 import com.example.spring_security_demo.service.JwtService.ValidatedToken;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 @RequestMapping("/auth")
 @RestController
@@ -48,6 +51,7 @@ public class AuthenticationController {
     }
 
     @PostMapping("/logout")
+    @SecurityRequirement(name = BEARER_AUTH)
     public ResponseEntity<Void> logout(@RequestAttribute(VALIDATED_TOKEN_ATTRIBUTE) ValidatedToken token) {
         jwtService.revokeToken(token);
         return ResponseEntity.noContent().build();
