@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: spring_security_demo
+          POSTGRES_USER: demo_ci
+          POSTGRES_PASSWORD: demo_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U demo_ci -d spring_security_demo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/spring_security_demo
+      SPRING_DATASOURCE_USERNAME: demo_ci
+      SPRING_DATASOURCE_PASSWORD: demo_ci
+      JWT_SECRET_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      SUPPORT_EMAIL: noreply@example.com
+      APP_PASSWORD: unused-ci-password
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+      - name: Verify with PostgreSQL
+        run: ./mvnw --batch-mode --no-transfer-progress verify

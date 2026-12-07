@@ -1,5 +1,7 @@
 HELP.md
 /.env
+/.env.*
+/.vercel/
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/

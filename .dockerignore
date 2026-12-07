@@ -1,0 +1,9 @@
+.git
+.github
+.vercel
+.vscode
+.idea
+.DS_Store
+.env
+.env.*
+target

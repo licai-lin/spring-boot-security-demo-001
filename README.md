@@ -47,4 +47,13 @@ The first time a provider returns an email that matches a verified account, the 
 
 Run `./mvnw test` with PostgreSQL running. For the API security tests with mocked database and mail dependencies, run `./mvnw -Dtest=ApiSecurityTests test`.
 
+## Deploy to Vercel
+
+[CI](.github/workflows/ci.yml) tests and packages the app with Java 27 and a disposable PostgreSQL database. The [deploy workflow](.github/workflows/deploy.yml) uploads the tested commit from `main` after CI succeeds.
+
+1. Create a Vercel project for this repository with the **Container** preset and the repository root as its root directory. [Dockerfile.vercel](Dockerfile.vercel) builds the app and sets the `production` profile.
+2. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET_KEY`, `SUPPORT_EMAIL`, and `APP_PASSWORD` in the project's Vercel production environment. Use a hosted PostgreSQL database. The production profile stores browser sessions in PostgreSQL so login survives a change of container instance.
+3. For Google or GitHub sign-in, set the corresponding OAuth credentials in Vercel and register `https://<your-vercel-domain>/login/oauth2/code/google` or `https://<your-vercel-domain>/login/oauth2/code/github` with the provider.
+4. In GitHub Actions secrets, add `VERCEL_ORG_ID` (Vercel team ID), `VERCEL_PROJECT_ID`, and a team-scoped `VERCEL_TOKEN`. Run **CI** on `main` to trigger deployment and open `/demo` on the deployed domain.
+
 See the [architecture guide](docs/architecture.md) for the request flow.
