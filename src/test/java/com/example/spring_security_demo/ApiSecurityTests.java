@@ -25,6 +25,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -63,6 +64,9 @@ class ApiSecurityTests {
 
     @MockitoBean
     private JavaMailSender javaMailSender;
+
+    @MockitoBean
+    private ClientRegistrationRepository socialRegistrations;
 
     @MockitoBean
     private UserRepository userRepository;
@@ -109,7 +113,7 @@ class ApiSecurityTests {
         ArgumentCaptor<User> createdUser = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(createdUser.capture());
         User user = createdUser.getValue();
-        given(userRepository.findByEmail("demo@example.com")).willReturn(Optional.of(user));
+        given(userRepository.findByLoginEmail("demo@example.com")).willReturn(Optional.of(user));
 
         String code = JsonPath.read(signupResponse, "$.verificationCode");
         assertThat(user.getVerificationCode()).isEqualTo(code);

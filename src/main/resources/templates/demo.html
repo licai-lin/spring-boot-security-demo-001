@@ -46,7 +46,7 @@
             font: inherit;
         }
 
-        button {
+        button, .social-link {
             margin: 0.25rem 0.25rem 0.25rem 0;
             padding: 0.4rem 0.75rem;
             border: 1px solid #315f94;
@@ -55,6 +55,11 @@
             color: white;
             font: inherit;
             cursor: pointer;
+        }
+
+        .social-link {
+            display: inline-block;
+            text-decoration: none;
         }
 
         button:disabled {
@@ -89,7 +94,6 @@
 <body>
 <main>
     <h1>Spring Security API Demo</h1>
-    <p>Create an account and verify your email, or log in with an existing account.</p>
     <noscript>This page needs JavaScript to send requests to the API.</noscript>
     <p id="status" role="status"></p>
 
@@ -123,7 +127,35 @@
             <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
             <button type="submit">Log in</button>
         </form>
+        <a th:if="${googleEnabled}" class="social-link" th:href="@{/oauth2/authorization/google}">Continue with Google</a>
+        <a th:if="${githubEnabled}" class="social-link" th:href="@{/oauth2/authorization/github}">Continue with GitHub</a>
     </section>
+
+    <section th:if="${socialEmail != null}">
+        <h2>Verify your email</h2>
+        <p>Enter an email address to continue with <span th:text="${socialEmail.identity().label()}"></span>.</p>
+        <form id="social-email" method="post" th:action="@{/auth/social/email}">
+            <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+            <button type="submit">Send code</button>
+        </form>
+    </section>
+
+    <section th:if="${socialChallenge != null}">
+        <h2>Confirm your account</h2>
+        <p th:if="${socialChallenge.showExisting()}">We found an existing account with this email.</p>
+        <p>Enter the code we sent to <strong th:text="${socialChallenge.email()}"></strong> to use
+            <span th:text="${socialChallenge.identity().label()}"></span> to sign in to this account from now on.</p>
+        <form id="social-confirm" method="post" th:action="@{/auth/social/confirm}">
+            <label>Email code
+                <input name="code" inputmode="numeric" autocomplete="one-time-code"
+                       pattern="[0-9]{8}" maxlength="8" required>
+            </label>
+            <button type="submit">Confirm and sign in</button>
+        </form>
+    </section>
+
+    <p th:if="${socialError != null}" role="alert" th:text="${socialError}"></p>
+    <form th:if="${socialReady}" id="social-token" method="post" th:action="@{/auth/social/token}" hidden></form>
 
     <section>
         <h2 id="account-heading">Account</h2>

@@ -1,6 +1,6 @@
 # Spring Security Demo
 
-A Spring Boot API with email verification, JWT login and logout, and a Thymeleaf browser demo.
+A Spring Boot API with email verification, JWT login and logout, and a Thymeleaf browser demo that supports Google and GitHub sign-in.
 
 ## Run locally
 
@@ -16,6 +16,26 @@ APP_PASSWORD=your_gmail_app_password
 ```
 
 Start the app with `./mvnw spring-boot:run` or `mvnw.cmd spring-boot:run` on Windows.
+
+## Enable Google or GitHub sign-in
+
+Add both values for each provider you want to enable to your local `.env` or environment. The demo shows the corresponding button after you restart it.
+
+```properties
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GITHUB_CLIENT_ID=your_github_client_id
+GITHUB_CLIENT_SECRET=your_github_client_secret
+```
+
+| Provider | App registration | Local callback URL |
+| --- | --- | --- |
+| Google | Create a Web application OAuth client in [Google Auth Platform](https://console.cloud.google.com/auth/clients). | `http://localhost:8080/login/oauth2/code/google` |
+| GitHub | Create a [GitHub OAuth App](https://github.com/settings/developers). | `http://localhost:8080/login/oauth2/code/github` |
+
+Open [the browser demo](http://localhost:8080/demo) using the same host and port you registered. Use HTTPS and set `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` for an HTTPS deployment.
+
+The first time a provider returns an email that matches a verified account, the app sends a one-time code to the address on that account. Completing the check adds that provider as a sign-in method for the same account. If the provider supplies no usable email, the demo asks for an address and verifies it by email. Existing accounts awaiting signup verification must finish that flow before adding a social sign-in method. The code and temporary session are scoped to the browser, and the API continues to use bearer JWTs.
 
 ## Try it
 

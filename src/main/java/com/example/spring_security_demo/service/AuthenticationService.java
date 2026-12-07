@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -42,16 +43,23 @@ public class AuthenticationService {
     }
 
     public User signup(RegisterUserDto input) {
-        User user = new User(input.getUsername(), input.getEmail(), passwordEncoder.encode(input.getPassword()));
+        String email = UserRepository.normalizeEmail(input.getEmail());
+        if (!userRepository.findAllByEmailIgnoreCase(email).isEmpty()) {
+            throw new IllegalArgumentException("An account with this email already exists");
+        }
+        User user = new User(input.getUsername(), email, passwordEncoder.encode(input.getPassword()));
         return issueVerificationCode(user);
     }
 
     public User authenticate(LoginUserDto input) {
-        User user = userRepository.findByEmail(input.getEmail())
+        User user = userRepository.findByLoginEmail(input.getEmail())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (!user.isEnabled()) {
             throw new DisabledException("Account not verified");
+        }
+        if (user.getPassword() == null) {
+            throw new BadCredentialsException("Invalid email or password");
         }
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(input.getEmail(), input.getPassword()));
@@ -60,7 +68,7 @@ public class AuthenticationService {
     }
 
     public void verifiUser(VerifyUserDto input) {
-        User user = userRepository.findByEmail(input.getEmail())
+        User user = userRepository.findByLoginEmail(input.getEmail())
                 .orElseThrow(() -> new RuntimeException("User not found"));
         if (user.getVerificationCode() == null || user.getVerificationCodeExpiresAt() == null) {
             throw new RuntimeException("No pending verification code");
@@ -79,7 +87,7 @@ public class AuthenticationService {
     }
 
     public void resendVerificationCode(String email) {
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepository.findByLoginEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
         if (user.isEnabled()) {
             throw new RuntimeException("Account is already verified");
         }

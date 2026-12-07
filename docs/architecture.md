@@ -94,3 +94,9 @@ Spring Security runs before Spring MVC. For a bearer-authenticated request, the 
 2. **Login.** Spring Security authenticates the account by email and password. `JwtService` signs a token whose subject is the account's username. The client sends it on subsequent requests in the `Authorization: Bearer <token>` header.
 3. **Authenticated requests.** The filter checks the JWT signature, expiration, and revocation status. It loads the account by username and checks its current status before setting the security context. Each request is authenticated independently of an HTTP session.
 4. **Logout.** `JwtService` stores the presented token's fingerprint and expiration in PostgreSQL. Later requests that present the same token receive HTTP 401.
+
+## Social sign-in
+
+`SocialLoginConfiguration` uses Spring Security's OAuth2 client for the provider redirect and callback. The browser session holds the pending authorization request, a one-time email challenge when needed, and a short-lived sign-in result. A CSRF-protected POST from `/demo` receives the app's JWT. Subsequent API requests use that bearer token.
+
+`user_identities` maps a Google subject or GitHub user ID to an existing `users.id`. The database enforces uniqueness on `(provider, provider_user_id)`. A provider's email can identify a potential match. A first-time match to a verified account requires a code sent to the stored address before the app saves the new sign-in method. That challenge expires after ten minutes and allows five attempts.

@@ -32,6 +32,9 @@ import lombok.Setter;
 @Setter
 public class User implements UserDetails {
 
+    // A reserved value keeps the existing NOT NULL database constraint. BCrypt never generates it.
+    private static final String NO_PASSWORD = "!";
+
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
@@ -83,6 +86,12 @@ public class User implements UserDetails {
         this.password = password;
     }
 
+    public static User socialAccount(String username, String email) {
+        User user = new User(username, email, NO_PASSWORD);
+        user.setEnabled(true);
+        return user;
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return this.authorities;
@@ -91,7 +100,7 @@ public class User implements UserDetails {
     @Override
     @JsonIgnore
     public @Nullable String getPassword() {
-        return this.password;
+        return NO_PASSWORD.equals(password) ? null : password;
     }
 
     @Override

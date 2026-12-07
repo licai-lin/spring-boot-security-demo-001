@@ -1,6 +1,9 @@
 const signupForm = document.getElementById("signup");
 const verifyForm = document.getElementById("verify");
 const loginForm = document.getElementById("login");
+const socialEmailForm = document.getElementById("social-email");
+const socialConfirmForm = document.getElementById("social-confirm");
+const socialTokenForm = document.getElementById("social-token");
 const resendButton = document.getElementById("resend");
 const profileButton = document.getElementById("profile");
 const usersButton = document.getElementById("users");
@@ -64,6 +67,23 @@ loginForm.addEventListener("submit", (event) => {
     });
 });
 
+socialEmailForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    runAction(async () => {
+        await postSocialForm(socialEmailForm);
+        window.location.reload();
+    });
+});
+
+socialConfirmForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    finishSocialLogin(socialConfirmForm);
+});
+
+if (socialTokenForm) {
+    finishSocialLogin(socialTokenForm);
+}
+
 profileButton.addEventListener("click", () => showAccountData(profileButton.dataset.url));
 usersButton.addEventListener("click", () => showAccountData(usersButton.dataset.url));
 
@@ -78,10 +98,29 @@ logoutButton.addEventListener("click", () => {
 function postForm(form) {
     // The input names match the fields the API expects in JSON.
     const data = Object.fromEntries(new FormData(form));
+    delete data._csrf;
     return sendRequest(form.action, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
+    });
+}
+
+function postSocialForm(form) {
+    return sendRequest(form.action, {
+        method: "POST",
+        body: new URLSearchParams(new FormData(form))
+    });
+}
+
+function finishSocialLogin(form) {
+    runAction(async () => {
+        const response = await postSocialForm(form);
+        const result = await response.json();
+        setToken(result.token);
+        const section = form.closest("section");
+        (section || form).remove();
+        showMessage("Logged in.");
     });
 }
 
@@ -92,7 +131,7 @@ async function sendRequest(url, options) {
     }
 
     const responseType = response.headers.get("Content-Type") || "";
-    if (response.status === 400 && responseType.startsWith("text/plain")) {
+    if (responseType.startsWith("text/plain")) {
         throw new Error(await response.text());
     }
     throw new Error(`Request failed (HTTP ${response.status}).`);

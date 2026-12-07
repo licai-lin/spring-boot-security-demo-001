@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,7 @@ public class SecurityConfiguration {
     // If building the chain fails, throws Exception lets the error reach Spring and
     // startup fails.
     @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService, UserRepository userRepository)
             throws Exception {
         // Enable Cross-Origin Resource Sharing (CORS) using Spring's defaults, which
