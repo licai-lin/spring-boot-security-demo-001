@@ -1,102 +1,58 @@
 # Spring Security Demo architecture
 
-The application is a Spring Boot REST API for account registration, email verification, and JWT-based authentication. PostgreSQL stores accounts, granted authorities, and revoked tokens. An SMTP server delivers verification emails.
+One Spring Boot application serves the Thymeleaf demo at `/demo`, the REST API, and the springdoc Swagger UI and OpenAPI documents. The demo uses a server-side session for sign-in. API clients send a bearer JWT on each protected request.
 
-## Component tree
+## Request routing
 
-```text
-spring-security-demo/
-├── pom.xml                                          Maven build and dependencies
-├── src/
-│   ├── main/
-│   │                                                ├── java/com/example/spring_security_demo/
-│   │   │   ├── SpringSecurityDemoApplication.java   Application entry point
-│   │   │                                            ├── config/
-│   │   │   │   ├── SecurityConfiguration.java       Stateless security, CORS, and route access
-│   │   │   │   ├── JwtAuthenticationFilter.java     Bearer token and account checks
-│   │   │   │   └── AuthenticationConfig.java        Email-based account lookup and BCrypt
-│   │   │                                            ├── controller/
-│   │   │   │   ├── AuthenticationController.java    Signup, verification, login, and logout
-│   │   │   │   └── UserController.java              Current user and user list
-│   │   │                                            ├── service/
-│   │   │   │   ├── AuthenticationService.java       Registration, verification, and credentials
-│   │   │   │   ├── JwtService.java                  Token issuance, validation, and revocation
-│   │   │   │   ├── UserService.java                 User listing
-│   │   │   │   └── EmailService.java                Verification email delivery
-│   │   │                                            ├── repository/
-│   │   │   │   ├── UserRepository.java              Account lookups and updates
-│   │   │   │   └── RevokedTokenRepository.java      Revocation lookups and updates
-│   │   │   ├── entity/                              User, Authority, and RevokedToken
-│   │   │   ├── dto/                                 Signup, login, and verification inputs
-│   │   │   └── responses/                           Signup and login outputs
-│   │   └── resources/application.properties         Database, JWT, SMTP, and CORS settings
-│   └── test/                                        API security and application context tests
-└── docs/
-    └── architecture.md
+```mermaid
+flowchart TD
+    Browser["Browser demo"] --> SessionChain["Browser and OAuth2 security chain"]
+    Browser -->|Signup, verify, resend| ApiChain["Stateless API security chain"]
+    Client["REST client or Swagger UI"] --> ApiChain
+    SessionChain --> Demo["DemoController and SocialLoginController"]
+    ApiChain --> Api["AuthenticationController and UserController"]
+    Demo --> Services["Account, social login, and JWT services"]
+    Api --> Services
+    SessionChain <-->|Provider redirect and callback| Providers["Google and GitHub"]
+    Services --> SMTP["Gmail SMTP for verification email"]
+    Services -->|Spring Data JPA| Postgres[("PostgreSQL")]
+    SessionChain -->|Spring Session JDBC in production| Postgres
 ```
 
-## Runtime architecture
+`SocialLoginConfiguration` registers the first security filter chain for `/demo`, `/demo/**`, `/oauth2/authorization/**`, `/login/oauth2/code/**`, and `/auth/social/**`. It creates HTTP sessions as needed and applies CSRF protection to browser POSTs. OAuth authorization and callback handling use the browser session.
 
-```text
-┌─────────────────────────────────────────────────┐
-│ HTTP client                                     │
-└─────────────────────────────────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────────┐
-│ Spring Security filter chain                    │
-│ CORS, bearer JWT, and route access              │
-└─────────────────────────────────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────────┐
-│ Spring MVC controllers                          │
-│ AuthenticationController and UserController     │
-└─────────────────────────────────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────────┐    ┌──────────────────────┐
-│ Application services                            │───▶│ SMTP server          │
-│ AuthenticationService, JwtService,              │    │ Verification emails  │
-│ UserService, and EmailService                   │    └──────────────────────┘
-└─────────────────────────────────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────────┐
-│ Spring Data JPA repositories                    │
-│ UserRepository and RevokedTokenRepository       │
-└─────────────────────────────────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────────┐
-│ PostgreSQL                                      │
-│ users, user_authorities, and revoked_tokens     │
-└─────────────────────────────────────────────────┘
-```
+`SecurityConfiguration` handles the remaining routes. It applies the configured CORS policy and uses `JwtAuthenticationFilter` to authenticate bearer tokens without an HTTP session. Signup, verification, resend, login, and the OpenAPI and Swagger resources are public. The [README API table](../README.md#api-endpoints) lists the account and user endpoints.
 
-Spring Security runs before Spring MVC. For a bearer-authenticated request, the filter calls `JwtService` to check the token and consults `UserRepository` to load the current account. It then makes the authenticated user and their authorities available to the controller through the request's security context.
+## Email signup and the bearer API
 
-## API routes
+1. **Signup and verification.** `AuthenticationService` normalizes the email, hashes the password with BCrypt, and creates a disabled account. It saves a verification code that expires after 15 minutes and sends it through `EmailService`. Resend replaces the code. Successful verification enables the account and clears the code and its expiration.
+2. **Login.** Spring Security checks the email and password for an enabled account. `JwtService` signs a token with the username as its subject. Its default lifetime is one hour.
+3. **Protected requests.** `JwtAuthenticationFilter` validates the token signature and expiration, checks the revocation table, then loads the current account by username and checks its status. A valid token and account populate the security context for that request.
+4. **API logout.** `POST /auth/logout` stores a fingerprint of the validated token signature and its expiration in `revoked_tokens`. Subsequent requests with that token receive HTTP 401.
 
-| Method and path | Access | Purpose |
-| --- | --- | --- |
-| `POST /auth/signup` | Public | Create an account and email a code the user needs before they can sign in. |
-| `POST /auth/verify` | Public | Verify the code and enable the account. |
-| `POST /auth/resend` | Public | Replace and resend the verification code for an unverified account. |
-| `POST /auth/login` | Public | Check email and password and return a signed JWT and its lifetime. |
-| `POST /auth/logout` | Bearer JWT | Revoke the presented token. |
-| `GET /users/me` | Bearer JWT | Return the authenticated user's profile. |
-| `GET /users/` | Bearer JWT | List users. |
+## Browser sessions
 
-## Main request flows
+`DemoController` serves `templates/demo.html`, which loads `static/demo.js`. The signup, verification, and resend forms call the public API routes. The password login form posts to `/demo/login` and uses the same Spring Security authentication manager as the API.
 
-1. **Signup and verification.** `AuthenticationService` hashes the password with BCrypt, saves a disabled account with a code that expires after 15 minutes, and sends the code through `EmailService`. Successful verification enables the account and clears the stored code and expiration.
-2. **Login.** Spring Security authenticates the account by email and password. `JwtService` signs a token whose subject is the account's username. The client sends it on subsequent requests in the `Authorization: Bearer <token>` header.
-3. **Authenticated requests.** The filter checks the JWT signature, expiration, and revocation status. It loads the account by username and checks its current status before setting the security context. Each request is authenticated independently of an HTTP session.
-4. **Logout.** `JwtService` stores the presented token's fingerprint and expiration in PostgreSQL. Later requests that present the same token receive HTTP 401.
+On successful password or social sign-in, `DemoSession` rotates the session ID and stores the account ID in the server-side session. `GET /demo` reloads the enabled account for display. `GET /demo/profile` and `GET /demo/users` require an active demo session. `POST /demo/logout` invalidates that session and redirects to `/demo`.
 
-## Social sign-in
+## Google and GitHub sign-in
 
-`SocialLoginConfiguration` uses Spring Security's OAuth2 client for the provider redirect and callback. The HTTP session holds the pending authorization request, a one-time email challenge when needed, and a short-lived sign-in result. A CSRF-protected POST completes the browser sign-in. Password and social sign-in both store the account ID in the server-side session. On each request to `/demo`, Thymeleaf renders the active account's username and email. Browser logout invalidates the session. The API authenticates requests with bearer JWTs.
+1. The demo shows a provider button when both of its OAuth credentials are configured. Spring Security starts the redirect at `/oauth2/authorization/{provider}` and handles the callback at `/login/oauth2/code/{provider}`.
+2. `SocialLoginController` looks up the provider identity by the Google OpenID Connect subject or numeric GitHub user ID. If that identity is already linked to an enabled account, the controller prepares a one-time continuation that expires after two minutes.
+3. For a new identity, the controller checks the provider email. A verified Gmail or Google Workspace address, or a primary verified GitHub email, can be used to create a new account directly. Other usable provider addresses require an email challenge. If the provider returns no usable address, `POST /auth/social/email` accepts one in the same browser session.
+4. An email that matches an existing verified account always requires a code sent to the account's stored address before the provider can be linked. An unverified account must finish signup verification first. A social email challenge expires after ten minutes and allows up to five attempts.
+5. `POST /demo/social/confirm` completes an email challenge and starts the demo session. `POST /demo/social/login` consumes the one-time continuation when a challenge was unnecessary. The controller also implements `POST /auth/social/confirm` and `POST /auth/social/token` for completing the same session-bound flows and receiving a JWT.
 
-`user_identities` maps a Google subject or GitHub user ID to an existing `users.id`. The database enforces uniqueness on `(provider, provider_user_id)`. A provider's email can identify a potential match. A first-time match to a verified account requires a code sent to the stored address before the app saves the new sign-in method. That challenge expires after ten minutes and allows five attempts.
+## Persistence and deployment
+
+| PostgreSQL tables | Data |
+| --- | --- |
+| `users`, `user_authorities` | Accounts, signup verification state, and granted authorities. |
+| `user_identities` | Provider identities linked to `users.id`. The pair `(provider, provider_user_id)` is unique. |
+| `revoked_tokens` | Revoked JWT fingerprints and their expiration timestamps. |
+| `spring_session`, `spring_session_attributes` | Browser sessions and their attributes in the production profile. |
+
+Local development uses in-memory HTTP sessions by default. `Dockerfile.vercel` runs the production profile, which uses Spring Session JDBC so browser sessions and pending OAuth state can survive a change of container instance. The profile also enables secure session cookies and processes forwarded headers so OAuth callbacks use the public HTTPS origin.
+
+GitHub Actions tests and packages changes against PostgreSQL. A successful CI run for a push or manual run on `main` deploys the tested commit to Vercel. Changes limited to the root `README.md` and files under `docs/` skip automatic CI and therefore do not start deployment. `vercel.json` disables Vercel's Git-triggered deployments and redirects `/` to `/demo`.
