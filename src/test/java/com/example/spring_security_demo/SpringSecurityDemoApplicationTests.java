@@ -2,6 +2,7 @@ package com.example.spring_security_demo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -139,6 +140,46 @@ class SpringSecurityDemoApplicationTests {
 	}
 
 	@Test
+	void demoRendersTheSignedInAccountOnRefreshAndClearsItOnLogout() throws Exception {
+		String email = "demo-session@example.com";
+		String password = "demo-session-password";
+		User user = new User("demo-session-user", email, passwordEncoder.encode(password));
+		user.setEnabled(true);
+		users.save(user);
+
+		mvc.perform(get("/demo/profile")).andExpect(status().isUnauthorized());
+		MockHttpSession session = new MockHttpSession();
+		String anonymousSessionId = session.getId();
+		mvc.perform(post("/demo/login").session(session).param("email", email).param("password", password))
+				.andExpect(status().isForbidden());
+		mvc.perform(post("/demo/login").session(session).with(csrf()).param("email", email).param("password", "wrong"))
+				.andExpect(redirectedUrl("/demo?loginError"));
+		mvc.perform(post("/demo/login").session(session).with(csrf()).param("email", email).param("password", password))
+				.andExpect(redirectedUrl("/demo"));
+		assertThat(session.getId()).isNotEqualTo(anonymousSessionId);
+
+		for (int visit = 0; visit < 2; visit++) {
+			mvc.perform(get("/demo").session(session))
+					.andExpect(content().string(containsString("id=\"account-username\">demo-session-user")))
+					.andExpect(content().string(containsString("id=\"account-email\">" + email)))
+					.andExpect(content().string(not(containsString("id=\"signup\""))))
+					.andExpect(content().string(not(containsString("id=\"verify\""))))
+					.andExpect(content().string(not(containsString("id=\"login\""))));
+		}
+		mvc.perform(get("/demo/profile").session(session)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.email").value(email));
+		mvc.perform(get("/users/me").session(session)).andExpect(status().isUnauthorized());
+		mvc.perform(post("/demo/logout").session(session)).andExpect(status().isForbidden());
+		mvc.perform(post("/demo/logout").session(session).with(csrf())).andExpect(redirectedUrl("/demo"));
+		assertThat(session.isInvalid()).isTrue();
+		mvc.perform(get("/demo"))
+				.andExpect(content().string(containsString("Log in to see your account.")))
+				.andExpect(content().string(containsString("id=\"signup\"")))
+				.andExpect(content().string(containsString("id=\"verify\"")))
+				.andExpect(content().string(containsString("id=\"login\"")));
+	}
+
+	@Test
 	void firstGoogleSignInLinksOnlyAfterEmailCodeAndKeepsPassword() throws Exception {
 		String email = "social-existing@example.com";
 		User user = new User("social-existing", email, passwordEncoder.encode("original-password"));
@@ -179,14 +220,17 @@ class SpringSecurityDemoApplicationTests {
 		assertThat(user.getPassword()).isNull();
 		assertThat(user.getEmail()).isEqualTo("social-new@gmail.com");
 		mvc.perform(get("/demo").session(firstSession))
-				.andExpect(content().string(containsString("id=\"social-token\"")));
+				.andExpect(content().string(containsString("id=\"social-login\"")));
 		mvc.perform(get("/users/me").session(firstSession)).andExpect(status().isUnauthorized());
-		mvc.perform(post("/auth/social/token").session(firstSession).with(csrf()))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.token").isString());
+		mvc.perform(post("/demo/social/login").session(firstSession).with(csrf()))
+				.andExpect(status().isNoContent());
+		mvc.perform(get("/demo").session(firstSession))
+				.andExpect(content().string(containsString("id=\"account-email\">social-new@gmail.com")));
 		mvc.perform(post("/auth/social/token").session(firstSession).with(csrf())).andExpect(status().isBadRequest());
 
 		MockHttpSession laterSession = completeProviderLogin(google("new-google-user", "different@example.com", false));
-		mvc.perform(post("/auth/social/token").session(laterSession).with(csrf())).andExpect(status().isOk());
+		mvc.perform(post("/auth/social/token").session(laterSession).with(csrf()))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.token").isString());
 		assertThat(identities.findLinkedUser("google", "new-google-user")).hasValueSatisfying(linked ->
 				assertThat(linked.getId()).isEqualTo(user.getId()));
 		verify(emailService, never()).sendVerificationEmail(anyString(), anyString(), anyString());
@@ -204,8 +248,10 @@ class SpringSecurityDemoApplicationTests {
 				.andExpect(content().string(containsString("id=\"social-email\"")));
 		mvc.perform(post("/auth/social/email").session(session).with(csrf()).param("email", email))
 				.andExpect(status().isNoContent());
-		mvc.perform(post("/auth/social/confirm").session(session).with(csrf()).param("code", emailedCode(email)))
-				.andExpect(status().isOk());
+		mvc.perform(post("/demo/social/confirm").session(session).with(csrf()).param("code", emailedCode(email)))
+				.andExpect(status().isNoContent());
+		mvc.perform(get("/demo").session(session))
+				.andExpect(content().string(containsString("id=\"account-email\">" + email)));
 		assertThat(identities.findLinkedUser("github", "12345")).hasValueSatisfying(linked ->
 				assertThat(linked.getId()).isEqualTo(user.getId()));
 	}

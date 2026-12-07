@@ -97,6 +97,6 @@ Spring Security runs before Spring MVC. For a bearer-authenticated request, the 
 
 ## Social sign-in
 
-`SocialLoginConfiguration` uses Spring Security's OAuth2 client for the provider redirect and callback. The browser session holds the pending authorization request, a one-time email challenge when needed, and a short-lived sign-in result. A CSRF-protected POST from `/demo` receives the app's JWT. Subsequent API requests use that bearer token.
+`SocialLoginConfiguration` uses Spring Security's OAuth2 client for the provider redirect and callback. The HTTP session holds the pending authorization request, a one-time email challenge when needed, and a short-lived sign-in result. A CSRF-protected POST completes the browser sign-in. Password and social sign-in both store the account ID in the server-side session. On each request to `/demo`, Thymeleaf renders the active account's username and email. Browser logout invalidates the session. The API authenticates requests with bearer JWTs.
 
 `user_identities` maps a Google subject or GitHub user ID to an existing `users.id`. The database enforces uniqueness on `(provider, provider_user_id)`. A provider's email can identify a potential match. A first-time match to a verified account requires a code sent to the stored address before the app saves the new sign-in method. That challenge expires after ten minutes and allows five attempts.

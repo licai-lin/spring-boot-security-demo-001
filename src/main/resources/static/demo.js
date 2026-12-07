@@ -3,22 +3,17 @@ const verifyForm = document.getElementById("verify");
 const loginForm = document.getElementById("login");
 const socialEmailForm = document.getElementById("social-email");
 const socialConfirmForm = document.getElementById("social-confirm");
-const socialTokenForm = document.getElementById("social-token");
+const socialLoginForm = document.getElementById("social-login");
 const resendButton = document.getElementById("resend");
 const profileButton = document.getElementById("profile");
 const usersButton = document.getElementById("users");
-const logoutButton = document.getElementById("logout");
-const accountActions = document.getElementById("account-actions");
-const accountState = document.getElementById("account-state");
 const accountResponse = document.getElementById("account-response");
 const statusMessage = document.getElementById("status");
 const buttons = document.querySelectorAll("main button");
 
-// Keep the JWT in this page's memory. A refresh clears it from the page.
-let token = null;
 let requestInProgress = false;
 
-signupForm.addEventListener("submit", (event) => {
+signupForm?.addEventListener("submit", (event) => {
     event.preventDefault();
     runAction(async () => {
         const email = signupForm.elements.email.value;
@@ -29,7 +24,7 @@ signupForm.addEventListener("submit", (event) => {
     });
 });
 
-verifyForm.addEventListener("submit", (event) => {
+verifyForm?.addEventListener("submit", (event) => {
     event.preventDefault();
     runAction(async () => {
         const email = verifyForm.elements.email.value;
@@ -40,7 +35,7 @@ verifyForm.addEventListener("submit", (event) => {
     });
 });
 
-resendButton.addEventListener("click", () => {
+resendButton?.addEventListener("click", () => {
     const email = verifyForm.elements.email;
     if (!email.reportValidity()) {
         return;
@@ -56,17 +51,6 @@ resendButton.addEventListener("click", () => {
     });
 });
 
-loginForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    runAction(async () => {
-        const response = await postForm(loginForm);
-        const result = await response.json();
-        loginForm.elements.password.value = "";
-        setToken(result.token);
-        showMessage("Logged in.");
-    });
-});
-
 socialEmailForm?.addEventListener("submit", (event) => {
     event.preventDefault();
     runAction(async () => {
@@ -77,23 +61,15 @@ socialEmailForm?.addEventListener("submit", (event) => {
 
 socialConfirmForm?.addEventListener("submit", (event) => {
     event.preventDefault();
-    finishSocialLogin(socialConfirmForm);
+    submitSocialLogin(socialConfirmForm);
 });
 
-if (socialTokenForm) {
-    finishSocialLogin(socialTokenForm);
+if (socialLoginForm) {
+    submitSocialLogin(socialLoginForm);
 }
 
-profileButton.addEventListener("click", () => showAccountData(profileButton.dataset.url));
-usersButton.addEventListener("click", () => showAccountData(usersButton.dataset.url));
-
-logoutButton.addEventListener("click", () => {
-    runAction(async () => {
-        await sendAccountRequest(logoutButton.dataset.url, "POST");
-        setToken(null);
-        showMessage("Logged out.");
-    });
-});
+profileButton?.addEventListener("click", () => showAccountData(profileButton.dataset.url));
+usersButton?.addEventListener("click", () => showAccountData(usersButton.dataset.url));
 
 function postForm(form) {
     // The input names match the fields the API expects in JSON.
@@ -113,14 +89,10 @@ function postSocialForm(form) {
     });
 }
 
-function finishSocialLogin(form) {
+function submitSocialLogin(form) {
     runAction(async () => {
-        const response = await postSocialForm(form);
-        const result = await response.json();
-        setToken(result.token);
-        const section = form.closest("section");
-        (section || form).remove();
-        showMessage("Logged in.");
+        await postSocialForm(form);
+        window.location.reload();
     });
 }
 
@@ -137,38 +109,21 @@ async function sendRequest(url, options) {
     throw new Error(`Request failed (HTTP ${response.status}).`);
 }
 
-async function sendAccountRequest(url, method = "GET") {
-    const response = await fetch(url, {
-        method: method,
-        headers: { Authorization: `Bearer ${token}` }
-    });
-
-    if (response.status === 401) {
-        setToken(null);
-        throw new Error("Please log in again.");
-    }
-    if (!response.ok) {
-        throw new Error(`Request failed (HTTP ${response.status}).`);
-    }
-    return response;
-}
-
 function showAccountData(url) {
     runAction(async () => {
-        const response = await sendAccountRequest(url);
+        const response = await fetch(url);
+        if (response.status === 401) {
+            window.location.reload();
+            return;
+        }
+        if (!response.ok) {
+            throw new Error(`Request failed (HTTP ${response.status}).`);
+        }
         const data = await response.json();
         accountResponse.textContent = JSON.stringify(data, null, 2);
         accountResponse.hidden = false;
         showMessage("Account data loaded.");
     });
-}
-
-function setToken(newToken) {
-    token = newToken;
-    accountActions.disabled = !token;
-    accountState.textContent = token ? "You are logged in." : "Log in to use these API actions.";
-    accountResponse.textContent = "";
-    accountResponse.hidden = true;
 }
 
 async function runAction(action) {

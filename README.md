@@ -39,7 +39,7 @@ The first time a provider returns an email that matches a verified account, the 
 
 ## Try it
 
-- Create and verify an account, log in, and view your profile in the [browser demo](http://localhost:8080/demo).
+- Create and verify an account, log in, and view your profile in the [browser demo](http://localhost:8080/demo). The Account section shows your username and email on each refresh while your browser's server-side session is active.
 - In [Swagger UI](http://localhost:8080/swagger-ui.html), call `POST /auth/login` with a verified account. Paste the returned `token` into **Authorize**, then try `GET /users/me`.
 - Download the OpenAPI spec as [JSON](http://localhost:8080/v3/api-docs) or [YAML](http://localhost:8080/v3/api-docs.yaml).
 

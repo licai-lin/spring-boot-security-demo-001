@@ -65,11 +65,13 @@ public class SocialLoginConfiguration {
     SecurityFilterChain socialSecurityFilterChain(HttpSecurity http, ClientRegistrationRepository registrations,
             HttpSessionOAuth2AuthorizedClientRepository authorizedClients, SocialLoginController controller)
             throws Exception {
-        return http.securityMatcher("/demo", "/oauth2/authorization/**", "/login/oauth2/code/**", "/auth/social/**")
+        return http.securityMatcher("/demo", "/demo/**", "/oauth2/authorization/**",
+                        "/login/oauth2/code/**", "/auth/social/**")
                 .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
                 .requestCache(cache -> cache.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
+                .logout(logout -> logout.logoutUrl("/demo/logout").logoutSuccessUrl("/demo"))
                 .oauth2Login(login -> login.clientRegistrationRepository(registrations)
                         .authorizedClientRepository(authorizedClients)
                         .loginPage("/demo")

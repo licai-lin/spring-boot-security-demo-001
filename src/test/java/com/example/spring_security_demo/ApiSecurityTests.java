@@ -82,7 +82,7 @@ class ApiSecurityTests {
         mvc.perform(get("/demo").accept(MediaType.TEXT_HTML))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-                .andExpect(content().string(containsString("action=\"/auth/login\"")))
+                .andExpect(content().string(containsString("action=\"/demo/login\"")))
                 .andExpect(content().string(containsString("src=\"/demo.js\"")));
         mvc.perform(get("/demo.js"))
                 .andExpect(status().isOk())

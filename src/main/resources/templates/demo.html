@@ -98,6 +98,21 @@
     <p id="status" role="status"></p>
 
     <section>
+        <h2 id="account-heading">Account</h2>
+        <p th:if="${currentUser == null}">Log in to see your account.</p>
+        <div th:if="${currentUser != null}">
+            <p>Signed in as <strong id="account-username" th:text="${currentUser.username}"></strong></p>
+            <p>Email <span id="account-email" th:text="${currentUser.email}"></span></p>
+            <form method="post" th:action="@{/demo/logout}">
+                <button id="profile" type="button" th:data-url="@{/demo/profile}">View my profile</button>
+                <button id="users" type="button" th:data-url="@{/demo/users}">List users</button>
+                <button type="submit">Log out</button>
+            </form>
+        </div>
+        <pre id="account-response" hidden></pre>
+    </section>
+
+    <section th:if="${currentUser == null}">
         <h2>Sign up</h2>
         <form id="signup" method="post" th:action="@{/auth/signup}">
             <label>Username <input name="username" autocomplete="username" required></label>
@@ -107,7 +122,7 @@
         </form>
     </section>
 
-    <section>
+    <section th:if="${currentUser == null}">
         <h2>Verify email</h2>
         <form id="verify" method="post" th:action="@{/auth/verify}">
             <label>Email <input name="email" type="email" autocomplete="email" required></label>
@@ -120,9 +135,10 @@
         </form>
     </section>
 
-    <section>
+    <section th:if="${currentUser == null}">
         <h2>Log in</h2>
-        <form id="login" method="post" th:action="@{/auth/login}">
+        <p th:if="${param.loginError != null}" role="alert">Could not sign in. Check your credentials and verify your email.</p>
+        <form id="login" method="post" th:action="@{/demo/login}">
             <label>Email <input name="email" type="email" autocomplete="username" required></label>
             <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
             <button type="submit">Log in</button>
@@ -131,7 +147,7 @@
         <a th:if="${githubEnabled}" class="social-link" th:href="@{/oauth2/authorization/github}">Continue with GitHub</a>
     </section>
 
-    <section th:if="${socialEmail != null}">
+    <section th:if="${currentUser == null and socialEmail != null}">
         <h2>Verify your email</h2>
         <p>Enter an email address to continue with <span th:text="${socialEmail.identity().label()}"></span>.</p>
         <form id="social-email" method="post" th:action="@{/auth/social/email}">
@@ -140,12 +156,12 @@
         </form>
     </section>
 
-    <section th:if="${socialChallenge != null}">
+    <section th:if="${currentUser == null and socialChallenge != null}">
         <h2>Confirm your account</h2>
         <p th:if="${socialChallenge.showExisting()}">We found an existing account with this email.</p>
         <p>Enter the code we sent to <strong th:text="${socialChallenge.email()}"></strong> to use
             <span th:text="${socialChallenge.identity().label()}"></span> to sign in to this account from now on.</p>
-        <form id="social-confirm" method="post" th:action="@{/auth/social/confirm}">
+        <form id="social-confirm" method="post" th:action="@{/demo/social/confirm}">
             <label>Email code
                 <input name="code" inputmode="numeric" autocomplete="one-time-code"
                        pattern="[0-9]{8}" maxlength="8" required>
@@ -154,19 +170,9 @@
         </form>
     </section>
 
-    <p th:if="${socialError != null}" role="alert" th:text="${socialError}"></p>
-    <form th:if="${socialReady}" id="social-token" method="post" th:action="@{/auth/social/token}" hidden></form>
+    <p th:if="${currentUser == null and socialError != null}" role="alert" th:text="${socialError}"></p>
+    <form th:if="${currentUser == null and socialReady == true}" id="social-login" method="post" th:action="@{/demo/social/login}" hidden></form>
 
-    <section>
-        <h2 id="account-heading">Account</h2>
-        <p id="account-state">Log in to use these API actions.</p>
-        <fieldset id="account-actions" aria-labelledby="account-heading" disabled>
-            <button id="profile" type="button" th:data-url="@{/users/me}">View my profile</button>
-            <button id="users" type="button" th:data-url="@{/users/}">List users</button>
-            <button id="logout" type="button" th:data-url="@{/auth/logout}">Log out</button>
-        </fieldset>
-        <pre id="account-response" hidden></pre>
-    </section>
 </main>
 </body>
 </html>

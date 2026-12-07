@@ -36,6 +36,7 @@ import com.example.spring_security_demo.service.SocialLoginService;
 import com.example.spring_security_demo.service.SocialLoginService.Identity;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.servlet.http.HttpServletRequest;
@@ -176,6 +177,16 @@ public class SocialLoginController {
 
     @PostMapping("/auth/social/confirm")
     public ResponseEntity<LoginResponse> confirm(HttpServletRequest request, @RequestParam String code) {
+        return token(confirmAccount(request, code));
+    }
+
+    @Hidden
+    @PostMapping("/demo/social/confirm")
+    public ResponseEntity<Void> confirmDemoLogin(HttpServletRequest request, @RequestParam String code) {
+        return signInToDemo(request, confirmAccount(request, code));
+    }
+
+    private User confirmAccount(HttpServletRequest request, String code) {
         HttpSession session = requireSession(request);
         synchronized (WebUtils.getSessionMutex(session)) {
             if (!(session.getAttribute(FLOW_ATTRIBUTE) instanceof Challenge step) || !isLive(step.expiresAt())) {
@@ -192,22 +203,36 @@ public class SocialLoginController {
             }
 
             session.removeAttribute(FLOW_ATTRIBUTE);
-            User user = step.userId() == null ? accounts.register(step.identity(), step.email())
+            return step.userId() == null ? accounts.register(step.identity(), step.email())
                     : accounts.link(step.identity(), step.userId(), step.email());
-            return token(user);
         }
     }
 
     @PostMapping("/auth/social/token")
     public ResponseEntity<LoginResponse> exchange(HttpServletRequest request) {
+        return token(consumeReadyAccount(request));
+    }
+
+    @Hidden
+    @PostMapping("/demo/social/login")
+    public ResponseEntity<Void> finishDemoLogin(HttpServletRequest request) {
+        return signInToDemo(request, consumeReadyAccount(request));
+    }
+
+    private User consumeReadyAccount(HttpServletRequest request) {
         HttpSession session = requireSession(request);
         synchronized (WebUtils.getSessionMutex(session)) {
             if (!(session.getAttribute(FLOW_ATTRIBUTE) instanceof Ready step) || !isLive(step.expiresAt())) {
                 throw expired();
             }
             session.removeAttribute(FLOW_ATTRIBUTE);
-            return token(accounts.requireActiveAccount(step.userId()));
+            return accounts.requireActiveAccount(step.userId());
         }
+    }
+
+    private ResponseEntity<Void> signInToDemo(HttpServletRequest request, User user) {
+        DemoSession.signIn(request, user);
+        return ResponseEntity.noContent().build();
     }
 
     private ResponseEntity<LoginResponse> token(User user) {
